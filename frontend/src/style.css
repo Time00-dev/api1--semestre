@@ -1154,6 +1154,10 @@
   display: grid;
   gap: 12px;
 }
+.data-notice {
+  margin-block: 0 16px;
+  color: var(--muted);
+}
 
 .data-surface {
   min-width: 0;

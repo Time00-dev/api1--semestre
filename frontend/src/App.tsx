@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BaseStyles, Button, FormControl, Select, SkeletonBox } from '@primer/react';
 import { ThemeProvider } from '@primer/react/next';
 import { ArrowDownIcon, CommentDiscussionIcon } from '@primer/octicons-react';
-import { geographic, indicators, loadDataWithRetry, mean, month, note, number, potentialKeys,
+import { geographic, indicators, loadDashboard, mean, month, note, number, potentialKeys,
   previousObservation, rank, regions, riskKeys, scoreDifference, signedNumber, type Dataset, type Indicator, type Row } from './data';
 import { compareLink, url, useRoute } from './navigation';
 import { MethodLink, Period } from './Controls';
@@ -26,7 +26,8 @@ const notebook = repo + '/blob/main/backend/GJ00_46.ipynb';
 function App() {
   const route = useRoute();
   const { theme, toggleTheme } = useThemePreference();
-  const [data, setData] = useState<Dataset>();
+  const [dashboard, setDashboard] = useState<Awaited<ReturnType<typeof loadDashboard>>>();
+  const data = dashboard?.data;
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
   const [analysis, setAnalysis] = useState<{ period: string; rows: Row[] }>();
@@ -41,7 +42,9 @@ function App() {
   const pinnedRows = pinned.filter(id => rows.some(row => row.id === id));
   useEffect(() => {
     const controller = new AbortController();
-    loadDataWithRetry(controller.signal).then(setData).catch(err => {
+    loadDashboard(controller.signal).then(result => {
+      if (!controller.signal.aborted) setDashboard(result);
+    }).catch(err => {
       if (!controller.signal.aborted) setError(err.message);
     });
     return () => controller.abort();
@@ -95,6 +98,9 @@ function App() {
         </div>
         {ready && !isMethod && <Period months={months} value={period} set={changePeriod} />}
       </div>}
+      {!isMethod && dashboard?.fromSnapshot && <p className="data-notice" role="status">
+        A API está indisponível. Exibindo a última cópia publicada dos indicadores.
+      </p>}
       {isMethod ? <Method /> : error ? <div className="empty"><Database size={28} /><h2>Dados indisponíveis</h2><p>{error}</p>
         <Button variant="primary" onClick={() => { setError(''); retry(value => value + 1); }}>Tentar novamente</Button>
       </div> : !data ? <div className="loading-surface" role="status" aria-label="Carregando a base publicada">
