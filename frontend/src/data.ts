@@ -51,23 +51,39 @@ export const scoreDifference = (now?: number | null, before?: number | null) =>
 
 export const signedNumber = (value: number | null) => value == null ? '—' : (value > 0 ? '+' : '') + number(value);
 
-export async function loadDataWithRetry(signal: AbortSignal): Promise<Dataset> {
+export async function loadDashboard(signal: AbortSignal): Promise<{ data: Dataset; fromSnapshot: boolean }> {
+  const publicUrl = import.meta.env.VITE_DATA_URL;
+  const url = publicUrl || 'api/sub-regioes';
   try {
-    return await loadData(AbortSignal.any([signal, AbortSignal.timeout(6000)]));
+    const data = await loadData(url, signal, 6000);
+    return { data, fromSnapshot: false };
   } catch (error) {
-    if (signal.aborted || !(error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError'))) throw error;
+    if (signal.aborted) throw error;
+    if (publicUrl) {
+      try {
+        const data = await loadData('sub-regioes.json', signal, 6000);
+        if (data.months.length) return { data, fromSnapshot: true };
+      } catch (snapshotError) {
+        if (signal.aborted) throw snapshotError;
+      }
+      if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) {
+        throw new Error('Não foi possível acessar a API de indicadores.');
+      }
+      throw error;
+    }
+    if (!(error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError'))) throw error;
   }
   try {
-    return await loadData(AbortSignal.any([signal, AbortSignal.timeout(11000)]));
+    const data = await loadData(url, signal, 11000);
+    return { data, fromSnapshot: false };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') throw new Error('A fonte demorou para responder.');
     throw error;
   }
 }
 
-async function loadData(signal: AbortSignal): Promise<Dataset> {
-  const url = import.meta.env.VITE_DATA_URL || 'api/sub-regioes';
-  const response = await fetch(url, { signal });
+async function loadData(url: string, signal: AbortSignal, timeout: number): Promise<Dataset> {
+  const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]) });
   if (!response.ok) throw new Error('A fonte respondeu com o status ' + response.status + '.');
   const data: { eixo_i?: Raw[]; eixo_ii?: Raw[] } = await response.json();
   if (!Array.isArray(data.eixo_i) || !Array.isArray(data.eixo_ii)) throw new Error('A fonte retornou um formato inesperado.');

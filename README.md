@@ -103,7 +103,9 @@ para o restante da API.
 O GitHub Actions compila e publica o build no GitHub Pages. Configure `PAGES_API_URL` com a URL
 HTTPS completa de `/api/sub-regioes`. A API precisa aceitar origem `https://time00-dev.github.io`.
 Configure `PAGES_ANALYSIS_URL` com a URL pública de `/api/analise` quando esse recurso for ativado
-no servidor. Um erro da API de dados aparece explicitamente na interface.
+no servidor. A publicação inclui uma cópia dos indicadores públicos obtidos da API no momento
+do build. Quando a consulta ao vivo falha, o painel usa essa cópia e avisa na tela. O GitHub Pages
+mantém a última publicação se a API estiver indisponível durante um novo build.
 
 ### Explicações com IA
 
